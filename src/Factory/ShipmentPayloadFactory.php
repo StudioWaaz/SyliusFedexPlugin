@@ -13,6 +13,7 @@ final class ShipmentPayloadFactory implements ShipmentPayloadFactoryInterface
         private ShipperFactoryInterface $shipperFactory,
         private RecipientFactoryInterface $recipientFactory,
         private PackageLineItemsFactoryInterface $packageLineItemsFactory,
+        private EmailNotificationDetailFactoryInterface $emailNotificationDetailFactory,
     ) {
     }
 
@@ -35,33 +36,41 @@ final class ShipmentPayloadFactory implements ShipmentPayloadFactoryInterface
         $shipper = $this->shipperFactory->createNew($shippingGateway);
         $recipient = $this->recipientFactory->createNew($shipment);
         $packageLineItems = $this->packageLineItemsFactory->createNew($shipment, $weightUnit);
+        $emailNotificationDetail = $this->emailNotificationDetailFactory->createNew($shippingGateway, $shipment);
 
-        return [
-            'labelResponseOptions' => 'LABEL',
-            'requestedShipment' => [
-                'shipper' => $shipper,
-                'recipients' => [$recipient],
-                'shipDatestamp' => (new \DateTime())->format('Y-m-d'),
-                'serviceType' => $serviceType,
-                'packagingType' => $packagingType,
-                'pickupType' => $pickupType,
-                'shippingChargesPayment' => [
-                    'paymentType' => 'SENDER',
-                    'payor' => [
-                        'responsibleParty' => [
-                            'accountNumber' => [
-                                'value' => $accountNumber,
-                            ],
+        /** @var array<string, mixed> $requestedShipment */
+        $requestedShipment = [
+            'shipper' => $shipper,
+            'recipients' => [$recipient],
+            'shipDatestamp' => (new \DateTime())->format('Y-m-d'),
+            'serviceType' => $serviceType,
+            'packagingType' => $packagingType,
+            'pickupType' => $pickupType,
+            'shippingChargesPayment' => [
+                'paymentType' => 'SENDER',
+                'payor' => [
+                    'responsibleParty' => [
+                        'accountNumber' => [
+                            'value' => $accountNumber,
                         ],
                     ],
                 ],
-                'labelSpecification' => [
-                    'labelFormatType' => 'COMMON2D',
-                    'imageType' => strtoupper($labelImageType),
-                    'labelStockType' => $labelStockType,
-                ],
-                'requestedPackageLineItems' => $packageLineItems,
             ],
+            'labelSpecification' => [
+                'labelFormatType' => 'COMMON2D',
+                'imageType' => strtoupper($labelImageType),
+                'labelStockType' => $labelStockType,
+            ],
+            'requestedPackageLineItems' => $packageLineItems,
+        ];
+
+        if (null !== $emailNotificationDetail) {
+            $requestedShipment['emailNotificationDetail'] = $emailNotificationDetail;
+        }
+
+        return [
+            'labelResponseOptions' => 'LABEL',
+            'requestedShipment' => $requestedShipment,
             'accountNumber' => [
                 'value' => $accountNumber,
             ],

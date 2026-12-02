@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Waaz\SyliusFedexPlugin\Form\Type;
 
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\CountryType;
 use Symfony\Component\Form\Extension\Core\Type\PasswordType;
+use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 
 final class ShippingGatewayType extends AbstractType
@@ -173,6 +176,52 @@ final class ShippingGatewayType extends AbstractType
                 'data' => 'FR',
                 'constraints' => [
                     new NotBlank(['groups' => ['bitbag']]),
+                ],
+            ])
+            ->add('notify_recipient', CheckboxType::class, [
+                'label' => 'waaz.ui.fedex_notify_recipient',
+                'help' => 'waaz.ui.fedex_notify_recipient_help',
+                'required' => false,
+            ])
+            ->add('notify_recipient_sms', CheckboxType::class, [
+                'label' => 'waaz.ui.fedex_notify_recipient_sms',
+                'help' => 'waaz.ui.fedex_notify_recipient_sms_help',
+                'required' => false,
+            ])
+            ->add('notification_event_types', ChoiceType::class, [
+                'label' => 'waaz.ui.fedex_notification_event_types',
+                'help' => 'waaz.ui.fedex_notification_event_types_help',
+                'required' => false,
+                'multiple' => true,
+                'choices' => [
+                    'waaz.ui.fedex.notification_event.on_delivery' => 'ON_DELIVERY',
+                    'waaz.ui.fedex.notification_event.on_estimated_delivery' => 'ON_ESTIMATED_DELIVERY',
+                    'waaz.ui.fedex.notification_event.on_shipment' => 'ON_SHIPMENT',
+                    'waaz.ui.fedex.notification_event.on_tender' => 'ON_TENDER',
+                    'waaz.ui.fedex.notification_event.on_exception' => 'ON_EXCEPTION',
+                    'waaz.ui.fedex.notification_event.on_pickup' => 'ON_PICKUP',
+                ],
+            ])
+            ->add('notification_format_type', ChoiceType::class, [
+                'label' => 'waaz.ui.fedex_notification_format_type',
+                'required' => false,
+                'placeholder' => false,
+                'choices' => [
+                    'waaz.ui.fedex.notification_format.html' => 'HTML',
+                    'waaz.ui.fedex.notification_format.text' => 'TEXT',
+                ],
+            ])
+            ->add('notification_locale', TextType::class, [
+                'label' => 'waaz.ui.fedex_notification_locale',
+                'help' => 'waaz.ui.fedex_notification_locale_help',
+                'required' => false,
+            ])
+            ->add('notification_personal_message', TextareaType::class, [
+                'label' => 'waaz.ui.fedex_notification_personal_message',
+                'help' => 'waaz.ui.fedex_notification_personal_message_help',
+                'required' => false,
+                'constraints' => [
+                    new Length(['max' => 500, 'groups' => ['bitbag']]),
                 ],
             ])
         ;

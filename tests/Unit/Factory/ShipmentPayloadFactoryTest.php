@@ -7,6 +7,7 @@ namespace Tests\Waaz\SyliusFedexPlugin\Unit\Factory;
 use BitBag\SyliusShippingExportPlugin\Entity\ShippingGatewayInterface;
 use PHPUnit\Framework\TestCase;
 use Sylius\Component\Core\Model\ShipmentInterface;
+use Waaz\SyliusFedexPlugin\Factory\EmailNotificationDetailFactoryInterface;
 use Waaz\SyliusFedexPlugin\Factory\PackageLineItemsFactoryInterface;
 use Waaz\SyliusFedexPlugin\Factory\RecipientFactoryInterface;
 use Waaz\SyliusFedexPlugin\Factory\ShipmentPayloadFactory;
@@ -45,7 +46,10 @@ final class ShipmentPayloadFactoryTest extends TestCase
 
         $shipment = $this->createMock(ShipmentInterface::class);
 
-        $factory = new ShipmentPayloadFactory($shipperFactory, $recipientFactory, $packageFactory);
+        $emailNotificationFactory = $this->createMock(EmailNotificationDetailFactoryInterface::class);
+        $emailNotificationFactory->method('createNew')->willReturn(null);
+
+        $factory = new ShipmentPayloadFactory($shipperFactory, $recipientFactory, $packageFactory, $emailNotificationFactory);
         $payload = $factory->createNew($gateway, $shipment, 'KG');
 
         $this->assertEquals('LABEL', $payload['labelResponseOptions']);
@@ -54,5 +58,38 @@ final class ShipmentPayloadFactoryTest extends TestCase
         $this->assertEquals('PDF', $payload['requestedShipment']['labelSpecification']['imageType']);
         $this->assertEquals('PAPER_4X6', $payload['requestedShipment']['labelSpecification']['labelStockType']);
         $this->assertCount(1, $payload['requestedShipment']['recipients']);
+        $this->assertArrayNotHasKey('emailNotificationDetail', $payload['requestedShipment']);
+    }
+
+    public function testCreateNewAddsEmailNotificationDetail(): void
+    {
+        $shipperFactory = $this->createMock(ShipperFactoryInterface::class);
+        $shipperFactory->method('createNew')->willReturn(['contact' => [], 'address' => []]);
+
+        $recipientFactory = $this->createMock(RecipientFactoryInterface::class);
+        $recipientFactory->method('createNew')->willReturn(['contact' => [], 'address' => []]);
+
+        $packageFactory = $this->createMock(PackageLineItemsFactoryInterface::class);
+        $packageFactory->method('createNew')->willReturn([]);
+
+        $emailNotificationDetail = [
+            'aggregationType' => 'PER_SHIPMENT',
+            'emailNotificationRecipients' => [
+                ['emailNotificationRecipientType' => 'RECIPIENT', 'emailAddress' => 'customer@example.com'],
+            ],
+        ];
+
+        $emailNotificationFactory = $this->createMock(EmailNotificationDetailFactoryInterface::class);
+        $emailNotificationFactory->method('createNew')->willReturn($emailNotificationDetail);
+
+        $gateway = $this->createMock(ShippingGatewayInterface::class);
+        $gateway->method('getConfig')->willReturn(['account_number' => '123456789']);
+
+        $shipment = $this->createMock(ShipmentInterface::class);
+
+        $factory = new ShipmentPayloadFactory($shipperFactory, $recipientFactory, $packageFactory, $emailNotificationFactory);
+        $payload = $factory->createNew($gateway, $shipment, 'KG');
+
+        $this->assertSame($emailNotificationDetail, $payload['requestedShipment']['emailNotificationDetail']);
     }
 }

@@ -15,8 +15,20 @@ This plugin allows you to integrate **FedEx REST API** into your Sylius store fo
   - Automatically retrieves and assigns master tracking numbers
 - **FedEx Pickup Points / Drop-off Locations** (via `setono/sylius-pickup-point-plugin`)
   - Searches nearest FedEx locations and drop-off points (`/location/v1/locations`)
+- **Recipient Notifications** (optional, sent by FedEx)
+  - `emailNotificationDetail` in the Ship API payload (`ON_DELIVERY`, `ON_EXCEPTION`, `ON_ESTIMATED_DELIVERY`, ...)
+  - Email (`EMAIL`) and/or SMS (`SMS_TEXT_MESSAGE`) recipients
+  - Configurable format (`HTML`/`TEXT`), locale and personal message
+- **Phone Number Normalization** (`giggsey/libphonenumber-for-php-lite`)
+  - Local formats (`06 12 34 56 78`) become FedEx-ready digits with dialing code (`33612345678`)
+  - Unparseable numbers are omitted instead of being replaced by a placeholder
 - **OAuth2 Token Handling** with automatic caching
 - **Sylius 1.11, 1.12 & 1.13 compatible** with native Symfony HTTP client (`symfony/http-client`)
+
+### Requirements
+
+- PHP **8.1+** (the lite libphonenumber build requires it)
+- Sylius 1.11 to 1.14
 
 ---
 
@@ -78,6 +90,47 @@ In Sylius Admin panel:
    - **Label format**: `PDF`/`PNG` for laser, `ZPLII` for Zebra thermal, `EPL2` for Eltron thermal
    - **Stock type**: laser (`PAPER_*`) or thermal (`STOCK_*`), including Doc-Tab variants
    - **Shipper Contact and Address details**
+   - **Recipient notifications** (optional): enable **email** and/or **SMS**, choose the events
+     (`ON_DELIVERY`, `ON_ESTIMATED_DELIVERY`, `ON_SHIPMENT`, `ON_TENDER`, `ON_EXCEPTION`, `ON_PICKUP`),
+     the email format (`HTML`/`TEXT`), the locale (e.g. `fr_FR`) and an optional personal message
+
+### Recipient notifications: what FedEx can and cannot do
+
+The notification emails and SMS are **sent by FedEx**, not by Sylius, and use FedEx's own content.
+The personal message is the only customizable part (500 characters in `HTML`, 120 in `TEXT`).
+
+**SMS** uses the phone number of the shipping address. It is normalized with
+`giggsey/libphonenumber-for-php-lite`:
+
+| Input (Sylius, country `FR`) | Sent to FedEx |
+|---|---|
+| `06 12 34 56 78` | `33612345678` |
+| `+33 6 12 34 56 78` | `33612345678` |
+| `0000000000` | field omitted |
+| `not a phone` | field omitted |
+
+- FedEx requires **10 to 15 digits**. US/CA numbers are sent as **exactly 10 digits, without prefix**.
+- No made-up fallback is sent anymore: an unusable number is omitted rather than replaced by `0000000000`.
+- SMS still requires a valid customer email in the payload, because FedEx expects an email address on
+  every notification recipient.
+- Check SMS availability for your destination country/account with FedEx, and make sure the customer
+  consented to SMS notifications (GDPR).
+
+There is **no FedEx notification event for “parcel arrived at the pickup point”**. The closest
+options are:
+
+- `ON_ESTIMATED_DELIVERY` — estimated delivery date updates
+- `ON_DELIVERY` — the shipment reached its final destination
+- `ON_EXCEPTION` — delivery exception
+
+⚠️ For a shop-branded “your parcel is ready at the pickup point” email, the FedEx
+**Advanced Integrated Visibility webhooks** (tracking events pushed to your own HTTPS endpoint)
+are required instead. Those webhooks are currently limited to US-based shipping/billing accounts.
+
+⚠️ This plugin also does **not** forward the pickup point selected with
+`setono/sylius-pickup-point-plugin` (`shipment.pickupPointId`) to FedEx: the recipient address in the
+payload is always the order shipping address. Make sure the delivery address matches the pickup
+point before relying on `ON_DELIVERY` as an “arrived at pickup point” signal.
 
 ---
 

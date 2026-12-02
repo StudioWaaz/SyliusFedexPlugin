@@ -41,6 +41,12 @@ final class ShippingGatewayTypeTest extends TypeTestCase
             'shipper_city' => 'Paris',
             'shipper_postal_code' => '75002',
             'shipper_country_code' => 'FR',
+            'notify_recipient' => true,
+            'notify_recipient_sms' => true,
+            'notification_event_types' => ['ON_DELIVERY', 'ON_EXCEPTION'],
+            'notification_format_type' => 'HTML',
+            'notification_locale' => 'fr_FR',
+            'notification_personal_message' => 'Votre colis est disponible en point relais.',
         ];
 
         $form = $this->factory->create(ShippingGatewayType::class);

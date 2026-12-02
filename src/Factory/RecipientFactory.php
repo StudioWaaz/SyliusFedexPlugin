@@ -6,10 +6,16 @@ namespace Waaz\SyliusFedexPlugin\Factory;
 
 use Sylius\Component\Core\Model\AddressInterface;
 use Sylius\Component\Core\Model\ShipmentInterface;
+use Waaz\SyliusFedexPlugin\PhoneNumber\PhoneNumberNormalizerInterface;
 use Webmozart\Assert\Assert;
 
 final class RecipientFactory implements RecipientFactoryInterface
 {
+    public function __construct(
+        private PhoneNumberNormalizerInterface $phoneNumberNormalizer,
+    ) {
+    }
+
     public function createNew(ShipmentInterface $shipment): array
     {
         $order = $shipment->getOrder();
@@ -20,7 +26,10 @@ final class RecipientFactory implements RecipientFactoryInterface
 
         $personName = trim((string) $shippingAddress->getFirstName() . ' ' . (string) $shippingAddress->getLastName());
         $companyName = (string) $shippingAddress->getCompany();
-        $phoneNumber = (string) $shippingAddress->getPhoneNumber();
+        $phoneNumber = $this->phoneNumberNormalizer->normalize(
+            $shippingAddress->getPhoneNumber(),
+            $shippingAddress->getCountryCode(),
+        );
         $customer = $order->getCustomer();
         $emailAddress = $customer !== null ? (string) $customer->getEmail() : '';
 
@@ -31,7 +40,7 @@ final class RecipientFactory implements RecipientFactoryInterface
         $contact = array_filter([
             'personName' => $personName !== '' ? $personName : null,
             'companyName' => $companyName !== '' ? $companyName : null,
-            'phoneNumber' => $phoneNumber !== '' ? $phoneNumber : '0000000000',
+            'phoneNumber' => $phoneNumber['number'] ?? null,
             'emailAddress' => $emailAddress !== '' ? $emailAddress : null,
         ]);
 

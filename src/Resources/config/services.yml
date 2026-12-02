@@ -13,11 +13,21 @@ services:
     waaz.fedex_plugin.factory.shipper:
         class: Waaz\SyliusFedexPlugin\Factory\ShipperFactory
 
+    waaz.fedex_plugin.phone_number.normalizer:
+        class: Waaz\SyliusFedexPlugin\PhoneNumber\PhoneNumberNormalizer
+
     waaz.fedex_plugin.factory.recipient:
         class: Waaz\SyliusFedexPlugin\Factory\RecipientFactory
+        arguments:
+            - '@waaz.fedex_plugin.phone_number.normalizer'
 
     waaz.fedex_plugin.factory.package_line_items:
         class: Waaz\SyliusFedexPlugin\Factory\PackageLineItemsFactory
+
+    waaz.fedex_plugin.factory.email_notification_detail:
+        class: Waaz\SyliusFedexPlugin\Factory\EmailNotificationDetailFactory
+        arguments:
+            - '@waaz.fedex_plugin.phone_number.normalizer'
 
     waaz.fedex_plugin.factory.shipment_payload:
         class: Waaz\SyliusFedexPlugin\Factory\ShipmentPayloadFactory
@@ -25,6 +35,7 @@ services:
             - '@waaz.fedex_plugin.factory.shipper'
             - '@waaz.fedex_plugin.factory.recipient'
             - '@waaz.fedex_plugin.factory.package_line_items'
+            - '@waaz.fedex_plugin.factory.email_notification_detail'
 
     waaz.fedex_plugin.api.shipping_label_fetcher:
         class: Waaz\SyliusFedexPlugin\Api\ShippingLabelFetcher
@@ -55,8 +66,10 @@ services:
     # Service Aliases
     Waaz\SyliusFedexPlugin\Api\FedexClientInterface: '@waaz.fedex_plugin.api.client'
     Waaz\SyliusFedexPlugin\Api\ShippingLabelFetcherInterface: '@waaz.fedex_plugin.api.shipping_label_fetcher'
+    Waaz\SyliusFedexPlugin\PhoneNumber\PhoneNumberNormalizerInterface: '@waaz.fedex_plugin.phone_number.normalizer'
     Waaz\SyliusFedexPlugin\Factory\ShipperFactoryInterface: '@waaz.fedex_plugin.factory.shipper'
     Waaz\SyliusFedexPlugin\Factory\RecipientFactoryInterface: '@waaz.fedex_plugin.factory.recipient'
     Waaz\SyliusFedexPlugin\Factory\PackageLineItemsFactoryInterface: '@waaz.fedex_plugin.factory.package_line_items'
+    Waaz\SyliusFedexPlugin\Factory\EmailNotificationDetailFactoryInterface: '@waaz.fedex_plugin.factory.email_notification_detail'
     Waaz\SyliusFedexPlugin\Factory\ShipmentPayloadFactoryInterface: '@waaz.fedex_plugin.factory.shipment_payload'
     Waaz\SyliusFedexPlugin\Provider\FedexProvider: '@waaz.fedex_plugin.provider.fedex'
