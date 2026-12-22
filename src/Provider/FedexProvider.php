@@ -5,41 +5,30 @@ declare(strict_types=1);
 namespace Waaz\SyliusFedexPlugin\Provider;
 
 use BitBag\SyliusShippingExportPlugin\Entity\ShippingGatewayInterface;
-use Setono\SyliusPickupPointPlugin\Exception\TimeoutException;
-use Setono\SyliusPickupPointPlugin\Model\PickupPoint;
-use Setono\SyliusPickupPointPlugin\Model\PickupPointCode;
-use Setono\SyliusPickupPointPlugin\Model\PickupPointInterface;
+use Setono\SyliusPickupPointPlugin\Attribute\AsProvider;
+use Setono\SyliusPickupPointPlugin\DTO\Address;
+use Setono\SyliusPickupPointPlugin\DTO\PickupPoint;
 use Setono\SyliusPickupPointPlugin\Provider\Provider;
-use Sylius\Component\Core\Model\OrderInterface;
-use Sylius\Component\Resource\Repository\RepositoryInterface;
+use BitBag\SyliusShippingExportPlugin\Repository\ShippingGatewayRepositoryInterface;
 use Waaz\SyliusFedexPlugin\Api\Exception\FedexApiException;
 use Waaz\SyliusFedexPlugin\Api\FedexClientInterface;
 use Webmozart\Assert\Assert;
 
+#[AsProvider('fedex', 'FedEx')]
 final class FedexProvider extends Provider
 {
     public function __construct(
         private FedexClientInterface $client,
-        private RepositoryInterface $shippingGatewayRepository,
+        private ShippingGatewayRepositoryInterface $shippingGatewayRepository,
         private ?string $clientId = null,
         private ?string $clientSecret = null,
         private bool $sandbox = true,
     ) {
     }
 
-    public function findPickupPoints(OrderInterface $order): iterable
+    public function findPickupPoints(Address $address): array
     {
-        $shippingAddress = $order->getShippingAddress();
-        if (null === $shippingAddress) {
-            return [];
-        }
-
-        $postcode = $shippingAddress->getPostcode();
-        $countryCode = $shippingAddress->getCountryCode();
-        $city = $shippingAddress->getCity();
-        $street = $shippingAddress->getStreet();
-
-        if (null === $postcode || null === $countryCode) {
+        if (null === $address->postalCode || null === $address->countryCode) {
             return [];
         }
 
@@ -48,7 +37,7 @@ final class FedexProvider extends Provider
         $sandbox = $this->sandbox;
 
         if (null === $clientId || '' === $clientId || null === $clientSecret || '' === $clientSecret) {
-            $gateway = $this->shippingGatewayRepository->findOneBy(['code' => 'fedex']);
+            $gateway = $this->shippingGatewayRepository->findOneByCode('fedex');
             if ($gateway instanceof ShippingGatewayInterface) {
                 $config = $gateway->getConfig();
                 $clientId = trim((string) ($config['client_id'] ?? ''));
@@ -60,39 +49,41 @@ final class FedexProvider extends Provider
 
         try {
             $locations = $this->client->searchLocations(
-                postalCode: $postcode,
-                countryCode: $countryCode,
-                city: $city,
-                address: $street,
+                postalCode: $address->postalCode,
+                countryCode: $address->countryCode,
+                city: $address->city,
+                address: $address->street,
                 radiusKm: 50,
                 clientId: $clientId,
                 clientSecret: $clientSecret,
                 sandbox: $sandbox,
             );
         } catch (FedexApiException $e) {
-            throw new TimeoutException($e);
+            throw new \RuntimeException('Unable to retrieve FedEx pickup points.', 0, $e);
         }
 
+        $pickupPoints = [];
         foreach ($locations as $item) {
-            yield $this->transform($item, $countryCode);
+            $pickupPoints[] = $this->transform($item, $address->countryCode);
         }
+
+        return $pickupPoints;
     }
 
-    public function findPickupPoint(PickupPointCode $code): ?PickupPointInterface
+    public function findPickupPoint(string $id, array $metadata = []): ?PickupPoint
     {
-        $pickupId = $code->getIdPart();
-        $data = \explode('###', $pickupId);
+        $data = \explode('###', $id);
         Assert::greaterThanEq(\count($data), 2, 'FedEx Pickup ID is not correct.');
         $locationId = $data[0];
         $postcode = $data[1];
-        $countryCode = $code->getCountryPart();
+        $countryCode = (string) ($metadata['country'] ?? '');
 
         $clientId = $this->clientId;
         $clientSecret = $this->clientSecret;
         $sandbox = $this->sandbox;
 
         if (null === $clientId || '' === $clientId || null === $clientSecret || '' === $clientSecret) {
-            $gateway = $this->shippingGatewayRepository->findOneBy(['code' => 'fedex']);
+            $gateway = $this->shippingGatewayRepository->findOneByCode('fedex');
             if ($gateway instanceof ShippingGatewayInterface) {
                 $config = $gateway->getConfig();
                 $clientId = trim((string) ($config['client_id'] ?? ''));
@@ -125,11 +116,6 @@ final class FedexProvider extends Provider
         }
 
         return null;
-    }
-
-    public function findAllPickupPoints(): iterable
-    {
-        return [];
     }
 
     /**
@@ -200,15 +186,13 @@ final class FedexProvider extends Provider
         }
 
         $pickupPoint = new PickupPoint();
-        $pickupId = $locationId . '###' . $postalCode . '###' . $city;
-        $pickupPointCode = new PickupPointCode($pickupId, $this->getCode(), $country);
-
-        $pickupPoint->setCode($pickupPointCode);
-        $pickupPoint->setName($name);
-        $pickupPoint->setAddress($street);
-        $pickupPoint->setZipCode($postalCode);
-        $pickupPoint->setCity($city);
-        $pickupPoint->setCountry($country);
+        $pickupPoint->provider = $this->getCode();
+        $pickupPoint->id = $locationId . '###' . $postalCode . '###' . $city;
+        $pickupPoint->name = $name;
+        $pickupPoint->address = $street;
+        $pickupPoint->zipCode = $postalCode;
+        $pickupPoint->city = $city;
+        $pickupPoint->country = $country;
 
         /** @var mixed $coordinates */
         $coordinates = $address['geoCoordinates'] ?? $address['geographicCoordinates'] ?? $location['geoPositionalCoordinates'] ?? [];
@@ -219,21 +203,12 @@ final class FedexProvider extends Provider
             $longitudeVal = $coordinates['longitude'];
             if ((\is_float($latitudeVal) || \is_numeric($latitudeVal) || \is_string($latitudeVal)) &&
                 (\is_float($longitudeVal) || \is_numeric($longitudeVal) || \is_string($longitudeVal))) {
-                $pickupPoint->setLatitude((float) $latitudeVal);
-                $pickupPoint->setLongitude((float) $longitudeVal);
+                $pickupPoint->latitude = (string) $latitudeVal;
+                $pickupPoint->longitude = (string) $longitudeVal;
             }
         }
 
         return $pickupPoint;
     }
 
-    public function getCode(): string
-    {
-        return 'fedex';
-    }
-
-    public function getName(): string
-    {
-        return 'FedEx';
-    }
 }

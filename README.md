@@ -23,12 +23,12 @@ This plugin allows you to integrate **FedEx REST API** into your Sylius store fo
   - Local formats (`06 12 34 56 78`) become FedEx-ready digits with dialing code (`33612345678`)
   - Unparseable numbers are omitted instead of being replaced by a placeholder
 - **OAuth2 Token Handling** with automatic caching
-- **Sylius 1.11, 1.12 & 1.13 compatible** with native Symfony HTTP client (`symfony/http-client`)
+- **Sylius 2.x compatible** with native Symfony HTTP client (`symfony/http-client`)
 
 ### Requirements
 
-- PHP **8.1+** (the lite libphonenumber build requires it)
-- Sylius 1.11 to 1.14
+- PHP **8.2+** (required by Sylius 2 and the Sylius 2-compatible dependencies)
+- Sylius 2.x
 
 ---
 
